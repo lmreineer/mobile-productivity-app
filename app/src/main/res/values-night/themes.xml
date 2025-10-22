@@ -1,0 +1,22 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Base.Theme.Mobileproductivityapp" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/blue_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+
+        <item name="colorSecondary">@color/teal_secondary</item>
+        <item name="colorOnSecondary">@color/black</item>
+
+        <item name="android:colorBackground">@color/dark_background</item>
+        <item name="colorSurface">@color/dark_surface</item>
+        <item name="colorOnSurface">@color/white</item>
+
+        <item name="dynamicColorThemeOverlay">@style/ThemeOverlay.Material3.DynamicColors.DayNight
+        </item>
+
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.ProductivityApp.Body</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.ProductivityApp.Title</item>
+    </style>
+
+    <style name="Theme.Mobileproductivityapp" parent="Base.Theme.Mobileproductivityapp" />
+</resources>

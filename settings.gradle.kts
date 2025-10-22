@@ -21,4 +21,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "mobile-productivity-app"
 include(":app")
- 

@@ -1,3 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">mobile-productivity-app</string>
+    <string name="saturday_october_18">Saturday, October 18</string>
+    <string name="buy_groceries">Buy groceries</string>
+    <string name="scheduled_today">Scheduled Today</string>
+    <string name="prepare_presentation">Prepare presentation</string>
+    <string name="scheduled_tomorrow">Scheduled Tomorrow</string>
+    <string name="study_for_final_exam">Study for final exam</string>
+    <string name="scheduled_in_3_days">Scheduled in 3 days</string>
+    <string name="run_5_km">Run 5 km</string>
+    <string name="scheduled_in_4_days">Scheduled in 4 days</string>
+    <string name="completed">Completed</string>
+    <string name="completed_tasks">Completed Tasks</string>
+    <string name="tasks">Tasks</string>
+    <string name="calendar">Calendar</string>
+    <string name="settings">Settings</string>
+    <string name="search">Search</string>
+    <string name="notifications">Notifications</string>
+    <string name="read_ux_article">Read UX Article</string>
+    <string name="add_task">Add Task</string>
+    <string name="add_new_task">Add New Task</string>
+    <string name="add_button_role">Add Button</string>
 </resources>

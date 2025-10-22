@@ -1,47 +1,79 @@
 package com.example.mobile_productivity_app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.mobile_productivity_app.ui.theme.MobileproductivityappTheme
+import android.view.View
+import android.view.animation.AlphaAnimation
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var topAppBar: MaterialToolbar
+    private lateinit var btnCompleted: MaterialButton
+    private lateinit var scrollView: ScrollView
+    private lateinit var completedSection: LinearLayout
+
+    private var showingCompleted = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            MobileproductivityappTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-            }
+        setContentView(R.layout.activity_main)
+
+        topAppBar = findViewById(R.id.topAppBar)
+        btnCompleted = findViewById(R.id.btnCompleted)
+        scrollView = findViewById(R.id.scrollView)
+        completedSection = findViewById(R.id.completedSection)
+
+        btnCompleted.setOnClickListener {
+            if (!showingCompleted) showCompletedTasks()
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    private fun showCompletedTasks() {
+        showingCompleted = true
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    MobileproductivityappTheme {
-        Greeting("Android")
+        // Toolbar changes
+        topAppBar.title = "Completed Tasks"
+        topAppBar.setTitleTextAppearance(
+            this,
+            R.style.TextAppearance_ProductivityApp_Title_Completed
+        )
+        topAppBar.setNavigationIcon(R.drawable.ic_arrow_back)
+        topAppBar.setNavigationOnClickListener {
+            showMainTasks()
+        }
+
+        // Animation
+        fadeViews(scrollView, completedSection)
+
+        // Show completed tasks
+        completedSection.visibility = View.VISIBLE
+        scrollView.visibility = View.GONE
+    }
+
+    private fun showMainTasks() {
+        showingCompleted = false
+
+        topAppBar.title = "Tasks"
+        topAppBar.setTitleTextAppearance(this, R.style.TextAppearance_ProductivityApp_Title)
+        topAppBar.navigationIcon = null
+
+        fadeViews(completedSection, scrollView)
+
+        scrollView.visibility = View.VISIBLE
+        completedSection.visibility = View.GONE
+    }
+
+    private fun fadeViews(hideView: View, showView: View) {
+        val fadeOut = AlphaAnimation(1f, 0f)
+        fadeOut.duration = 200
+        val fadeIn = AlphaAnimation(0f, 1f)
+        fadeIn.duration = 200
+
+        hideView.startAnimation(fadeOut)
+        showView.startAnimation(fadeIn)
     }
 }

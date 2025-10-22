@@ -1,5 +1,22 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.Mobileproductivityapp" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Customize your light theme here. -->
+        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
 
-    <style name="Theme.Mobileproductivityapp" parent="android:Theme.Material.Light.NoActionBar" />
+        <item name="colorPrimary">@color/blue_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+
+        <item name="colorSecondary">@color/teal_secondary</item>
+
+        <item name="android:colorBackground">@color/white</item>
+
+        <item name="dynamicColorThemeOverlay">@style/ThemeOverlay.Material3.DynamicColors.DayNight
+        </item>
+
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.ProductivityApp.Body</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.ProductivityApp.Title</item>
+    </style>
+
+    <style name="Theme.Mobileproductivityapp" parent="Base.Theme.Mobileproductivityapp" />
 </resources>
