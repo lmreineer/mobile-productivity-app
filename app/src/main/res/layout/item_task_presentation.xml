@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/presentationCard"
+    style="@style/TaskCard">
+
+    <LinearLayout
+        android:id="@+id/presentationLayout"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/presentationCheckbox"
+            android:layout_width="63dp"
+            android:layout_height="60dp"
+            android:background="@android:color/transparent"
+            android:button="@drawable/custom_checkbox"
+            android:buttonTint="@color/blue_primary"
+            android:checked="false"
+            android:contentDescription="@string/prepare_presentation"
+            android:gravity="center" />
+
+        <LinearLayout
+            android:id="@+id/presentationTextLayout"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/presentationTextView"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/prepare_presentation"
+                android:textColor="@color/black"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/presentationScheduleTextView"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:drawablePadding="8dp"
+                android:text="@string/scheduled_tomorrow"
+                android:textColor="@color/gray_dark"
+                android:textSize="14sp"
+                app:drawableStartCompat="@drawable/ic_presentation" />
+
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

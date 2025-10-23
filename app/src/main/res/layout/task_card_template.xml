@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/TaskCard">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="60dp"
+        android:orientation="horizontal">
+
+        <!-- CheckBox Area -->
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/task_template_checkbox"
+            android:layout_width="63dp"
+            android:layout_height="60dp"
+            android:background="@android:color/transparent"
+            android:button="@drawable/custom_checkbox"
+            android:buttonTint="@color/blue_primary"
+            android:checked="false"
+            android:gravity="center" />
+
+        <!-- Text Area -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Main Task Text -->
+            <TextView
+                android:id="@+id/task_template_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="New Task Name"
+                android:textColor="@color/black"
+                android:textSize="16sp" />
+
+            <!-- Subtitle with Date and Icon -->
+            <TextView
+                android:id="@+id/task_template_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:drawablePadding="8dp"
+                android:text="Some Date"
+                android:textColor="@color/gray_dark"
+                android:textSize="14sp"
+                app:drawableStartCompat="@drawable/ic_calendar" />
+            <!-- Change this line to use the new drawable -->
+
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
