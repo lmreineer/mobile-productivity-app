@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Top app bar with back arrow -->
+    <!-- Top app bar -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarCompleted"
         android:layout_width="0dp"
@@ -18,7 +18,7 @@
         app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/completed_tasks" />
 
-    <!-- Scrollable list of completed tasks -->
+    <!-- Completed tasks (scrollable) -->
     <ScrollView
         android:id="@+id/completedTasksScrollView"
         android:layout_width="0dp"
@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Completed task (example) -->
+            <!-- Completed tasks -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/completedTaskCard"
                 android:layout_width="match_parent"
@@ -70,10 +70,9 @@
                         android:buttonTint="@color/gray_light"
                         android:checked="true"
                         android:contentDescription="@string/read_ux_article" />
-                </LinearLayout>
 
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </ScrollView>
-
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -18,6 +18,20 @@
     <string name="search">Search</string>
     <string name="notifications">Notifications</string>
     <string name="read_ux_article">Read UX Article</string>
+    <string name="add_task">Add Task</string>
     <string name="add_new_task">Add New Task</string>
     <string name="add_button_role">Add Button</string>
+    <string name="no_tasks_for_today">No tasks for today!</string>
+    <string name="add_a_new_task">Add a New Task</string>
+    <string name="enter_task_name">Enter task name</string>
+    <string name="default_task_name">Default Task Name</string>
+    <string name="general">General</string>
+    <string name="theme">Theme</string>
+    <string name="account">Account</string>
+    <string name="user_example_com">user@example.com</string>
+    <string name="preferences">Preferences</string>
+    <string name="language">Language</string>
+    <string name="reminder">Reminder</string>
+    <string name="about">About</string>
+    <string name="friday_october_24_2025">Friday, October 24, 2025</string>
 </resources>

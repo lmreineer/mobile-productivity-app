@@ -27,4 +27,13 @@
         <item name="cardCornerRadius">16dp</item>
         <item name="cardElevation">2dp</item>
     </style>
+
+    <style name="Widget.CustomCalendarView" parent="android:Widget.CalendarView">
+        <item name="android:weekDayTextAppearance">@style/TextAppearance.Material3.LabelMedium
+        </item>
+        <item name="android:focusedMonthDateColor">@color/black</item>
+        <item name="android:unfocusedMonthDateColor">@color/gray_dark</item>
+        <item name="android:selectedWeekBackgroundColor">@color/blue_primary</item>
+    </style>
+
 </resources>

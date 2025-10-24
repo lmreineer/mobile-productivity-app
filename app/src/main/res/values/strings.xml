@@ -33,4 +33,8 @@
     <string name="language">Language</string>
     <string name="reminder">Reminder</string>
     <string name="about">About</string>
+    <string name="friday_october_24_2025">Friday, October 24, 2025</string>
+    <string name="new_task_name">New Task Name</string>
+    <string name="some_date">Some Date</string>
+    <string name="select_date">Select Date</string>
 </resources>

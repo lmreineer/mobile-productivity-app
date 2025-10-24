@@ -9,7 +9,7 @@
         android:id="@+id/etTaskName"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Enter task name"
+        android:hint="@string/enter_task_name"
         android:maxLength="20" />
 
     <Button
@@ -17,7 +17,7 @@
         style="@style/Widget.MaterialComponents.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Select Date" />
+        android:text="@string/select_date" />
 
 </LinearLayout>
 

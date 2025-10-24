@@ -22,6 +22,7 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.concurrent.TimeUnit
+import androidx.core.view.isVisible
 
 class MainActivity : AppCompatActivity() {
 
@@ -34,8 +35,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tasksContainer: LinearLayout
     private lateinit var noTasksMessage: TextView
     private lateinit var bottomNavigation: BottomNavigationView
-    private lateinit var calendarView: CalendarView
     private lateinit var settingsPage: LinearLayout
+    private lateinit var calendarPage: LinearLayout
+    private lateinit var taskListForDate: LinearLayout
+    private lateinit var calendarDateTitle: TextView
+    private lateinit var monthCalendarView: CalendarView
+
     private var showingCompleted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,9 +56,11 @@ class MainActivity : AppCompatActivity() {
         tasksContainer = findViewById(R.id.tasksContainer)
         noTasksMessage = findViewById(R.id.noTasksMessage)
         bottomNavigation = findViewById(R.id.bottomNavigation)
-        calendarView = findViewById(R.id.calendarView)
         settingsPage = findViewById(R.id.settingsPage)
-
+        calendarPage = findViewById(R.id.calendarPage)
+        taskListForDate = findViewById(R.id.taskListForDate)
+        calendarDateTitle = findViewById(R.id.calendarDateTitle)
+        monthCalendarView = findViewById(R.id.monthCalendarView)
 
         btnCompleted.setOnClickListener {
             if (!showingCompleted) showCompletedTasks()
@@ -92,39 +99,29 @@ class MainActivity : AppCompatActivity() {
         checkTasksVisibility()
     }
 
-    /** Shows the settings page and hides other views. */
-    private fun showSettingsPage() {
-        topAppBar.title = "Settings"
+    /** Show main tasks list */
+    private fun showMainTasks() {
+        showingCompleted = false
+        topAppBar.title = "Tasks"
+        topAppBar.setTitleTextAppearance(this, R.style.TextAppearance_ProductivityApp_Title)
         topAppBar.navigationIcon = null
 
-        // hide task-related views
-        scrollView.visibility = View.GONE
-        todayTasksTitle.visibility = View.GONE
-        btnCompleted.visibility = View.GONE
-        addTaskFab.visibility = View.GONE
-        completedSection.visibility = View.GONE
-        calendarView.visibility = View.GONE
-
-        settingsPage.visibility = View.VISIBLE
-    }
-
-    /** Shows the calendar view and hides other views. */
-    private fun showCalendarView() {
-        topAppBar.title = "Calendar"
-        topAppBar.navigationIcon = null
-
-        // hide task-related views
-        scrollView.visibility = View.GONE
-        todayTasksTitle.visibility = View.GONE
-        btnCompleted.visibility = View.GONE
-        addTaskFab.visibility = View.GONE
-        completedSection.visibility = View.GONE
+        // hide calendar and settings
+        calendarPage.visibility = View.GONE
         settingsPage.visibility = View.GONE
 
-        calendarView.visibility = View.VISIBLE
+        // hide completedSection and show main scrollView and FAB
+        // use fadeViews to animate completed -> main. If completed was already gone fadeViews will do a direct show
+        fadeViews(completedSection, scrollView)
+
+        todayTasksTitle.visibility = View.VISIBLE
+        btnCompleted.visibility = View.VISIBLE
+        addTaskFab.visibility = View.VISIBLE
+        completedSection.visibility = View.GONE // make sure it's hidden after switching
+        scrollView.visibility = View.VISIBLE
     }
 
-    /** Shows a dialog to add a new task. */
+    /** Shows a dialog to add a new task */
     private fun showAddTaskDialog() {
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_task, null)
         val taskNameInput = dialogView.findViewById<EditText>(R.id.etTaskName)
@@ -167,7 +164,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Creates and adds a new task card to the UI. */
+    /** Creates and adds a new task card to the UI */
     private fun addNewTask(name: String, date: Calendar) {
         val inflater = LayoutInflater.from(this)
         val taskCard = inflater.inflate(
@@ -186,6 +183,118 @@ class MainActivity : AppCompatActivity() {
 
         setupTaskCheckboxes(tasksContainer)
         checkTasksVisibility()
+    }
+
+    /** Checks if there are any tasks in the tasksContainer and shows a message if not */
+    private fun checkTasksVisibility() {
+        if (tasksContainer.isEmpty()) {
+            noTasksMessage.visibility = View.VISIBLE
+        } else {
+            noTasksMessage.visibility = View.GONE
+        }
+    }
+
+    /** Show completed tasks */
+    private fun showCompletedTasks() {
+        showingCompleted = true
+        topAppBar.title = "Completed Tasks"
+        topAppBar.setTitleTextAppearance(
+            this,
+            R.style.TextAppearance_ProductivityApp_Title_Completed
+        )
+
+        // back arrow to return to Tasks
+        topAppBar.setNavigationIcon(R.drawable.ic_arrow_back)
+        topAppBar.setNavigationOnClickListener {
+            bottomNavigation.selectedItemId = R.id.nav_tasks
+            showMainTasks()
+        }
+
+        // make sure everything else is hidden
+        scrollView.visibility = View.GONE
+        todayTasksTitle.visibility = View.GONE
+        btnCompleted.visibility = View.GONE
+        addTaskFab.visibility = View.GONE
+        settingsPage.visibility = View.GONE
+        calendarPage.visibility = View.GONE
+
+        // show completed section (use fade to make transition smooth)
+        // before fading make sure completedSection is VISIBLE so fadeViews can animate correctly
+        completedSection.visibility = View.VISIBLE
+        fadeViews(scrollView, completedSection)
+    }
+
+    /** Moves a task card to the completed section */
+    @SuppressLint("DiscouragedApi")
+    private fun moveTaskToCompleted(taskCard: View) {
+        taskCard.alpha = 1f
+        (taskCard.parent as? ViewGroup)?.removeView(taskCard)
+
+        val checkbox =
+            (taskCard as? ViewGroup)?.findViewsWithType(MaterialCheckBox::class.java)?.firstOrNull()
+        checkbox?.apply {
+            isChecked = true
+            buttonTintList = ColorStateList.valueOf(getColor(R.color.gray_dark))
+            setTextColor(getColor(R.color.gray_dark))
+            isEnabled = false
+        }
+
+        val textViews = (taskCard as ViewGroup).findViewsWithType(TextView::class.java)
+        textViews.forEach { it.setTextColor(getColor(R.color.gray_dark)) }
+
+        completedSection.addView(taskCard)
+        checkTasksVisibility()
+    }
+
+    /** Shows the calendar view and hides other views */
+    private fun showCalendarView() {
+        // Update app bar
+        topAppBar.title = "Calendar"
+        topAppBar.navigationIcon = null
+
+        // hide ALL other pages
+        scrollView.visibility = View.GONE
+        todayTasksTitle.visibility = View.GONE
+        btnCompleted.visibility = View.GONE
+        addTaskFab.visibility = View.GONE
+        completedSection.visibility = View.GONE
+        settingsPage.visibility = View.GONE
+
+        // show only the calendar page
+        calendarPage.visibility = View.VISIBLE
+
+        // update the current date label
+        val today = Calendar.getInstance()
+        val dateFormat = SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault())
+        calendarDateTitle.text = dateFormat.format(today.time)
+
+        // CalendarView starts at the current month
+        monthCalendarView.date = today.timeInMillis
+
+        monthCalendarView.setOnDateChangeListener { _, year, month, dayOfMonth ->
+            val selected = Calendar.getInstance()
+            selected.set(year, month, dayOfMonth)
+
+            val selectedFormat = SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault())
+            calendarDateTitle.text = selectedFormat.format(selected.time)
+        }
+    }
+
+    /** Shows the settings page and hides other views */
+    private fun showSettingsPage() {
+        topAppBar.title = "Settings"
+        topAppBar.navigationIcon = null
+
+        // hide everything else
+        scrollView.visibility = View.GONE
+        todayTasksTitle.visibility = View.GONE
+        btnCompleted.visibility = View.GONE
+        addTaskFab.visibility = View.GONE
+        completedSection.visibility = View.GONE
+        calendarPage.visibility = View.GONE
+
+        // show only settings
+        settingsPage.visibility = View.VISIBLE
     }
 
     /** Attach listeners to each MaterialCheckBox inside the task cards */
@@ -214,84 +323,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Moves a task card to the completed section */
-    @SuppressLint("DiscouragedApi")
-    private fun moveTaskToCompleted(taskCard: View) {
-        taskCard.alpha = 1f
-        (taskCard.parent as? ViewGroup)?.removeView(taskCard)
-
-        val checkbox =
-            (taskCard as? ViewGroup)?.findViewsWithType(MaterialCheckBox::class.java)?.firstOrNull()
-        checkbox?.apply {
-            isChecked = true
-            buttonTintList = ColorStateList.valueOf(getColor(R.color.gray_dark))
-            setTextColor(getColor(R.color.gray_dark))
-            isEnabled = false
-        }
-
-        val textViews = (taskCard as ViewGroup).findViewsWithType(TextView::class.java)
-        textViews.forEach { it.setTextColor(getColor(R.color.gray_dark)) }
-
-        completedSection.addView(taskCard)
-        checkTasksVisibility()
-    }
-
-    /** Checks if there are any tasks in the tasksContainer and shows a message if not. */
-    private fun checkTasksVisibility() {
-        if (tasksContainer.isEmpty()) {
-            noTasksMessage.visibility = View.VISIBLE
-        } else {
-            noTasksMessage.visibility = View.GONE
-        }
-    }
-
-    /** Show completed tasks */
-    private fun showCompletedTasks() {
-        showingCompleted = true
-        topAppBar.title = "Completed Tasks"
-        topAppBar.setTitleTextAppearance(
-            this,
-            R.style.TextAppearance_ProductivityApp_Title_Completed
-        )
-        topAppBar.setNavigationIcon(R.drawable.ic_arrow_back)
-        topAppBar.setNavigationOnClickListener {
-            bottomNavigation.selectedItemId = R.id.nav_tasks
-            showMainTasks()
-        }
-
-        fadeViews(scrollView, completedSection)
-        todayTasksTitle.visibility = View.GONE
-        btnCompleted.visibility = View.GONE
-        addTaskFab.visibility = View.GONE
-        completedSection.visibility = View.VISIBLE
-        scrollView.visibility = View.GONE
-        calendarView.visibility = View.GONE
-        settingsPage.visibility = View.GONE
-    }
-
-    /** Show main tasks list */
-    private fun showMainTasks() {
-        showingCompleted = false
-        topAppBar.title = "Tasks"
-        topAppBar.setTitleTextAppearance(this, R.style.TextAppearance_ProductivityApp_Title)
-        topAppBar.navigationIcon = null
-
-        fadeViews(completedSection, scrollView)
-        todayTasksTitle.visibility = View.VISIBLE
-        btnCompleted.visibility = View.VISIBLE
-        addTaskFab.visibility = View.VISIBLE
-        scrollView.visibility = View.VISIBLE
-        completedSection.visibility = View.GONE
-        calendarView.visibility = View.GONE
-        settingsPage.visibility = View.GONE
-    }
-
     /** Fade animation helper */
     private fun fadeViews(hideView: View, showView: View) {
+        // if same view, just ensure visibility
+        if (hideView == showView) {
+            showView.visibility = View.VISIBLE
+            return
+        }
+
         val fadeOut = AlphaAnimation(1f, 0f).apply { duration = 200 }
         val fadeIn = AlphaAnimation(0f, 1f).apply { duration = 200 }
-        hideView.startAnimation(fadeOut)
-        showView.startAnimation(fadeIn)
+
+        // when fade out ends set hideView gone and start fade in on showView
+        fadeOut.setAnimationListener(object : Animation.AnimationListener {
+            override fun onAnimationStart(animation: Animation?) {}
+            override fun onAnimationRepeat(animation: Animation?) {}
+            override fun onAnimationEnd(animation: Animation?) {
+                hideView.visibility = View.GONE
+
+                // make sure showView is visible before animating it in
+                showView.visibility = View.VISIBLE
+                showView.startAnimation(fadeIn)
+            }
+        })
+
+        // start fade out if hideView is visible. otherwise directly show the showView
+        if (hideView.isVisible) {
+            hideView.startAnimation(fadeOut)
+        } else {
+            showView.visibility = View.VISIBLE
+            showView.startAnimation(fadeIn)
+        }
     }
 
     /** Extension to get all views of a specific type in a ViewGroup */
