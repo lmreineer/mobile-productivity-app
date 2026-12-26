@@ -126,6 +126,7 @@
     <!-- Completed Tasks -->
     <ScrollView
         android:id="@+id/completedPage"
+        android:fillViewport="true"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginHorizontal="10dp"
@@ -136,12 +137,29 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/appBarLayout">
 
-        <LinearLayout
-            android:id="@+id/completedSection"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp" />
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:id="@+id/completedSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp" />
+
+            <TextView
+                android:id="@+id/noCompletedTasksMessage"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:padding="16dp"
+                android:text="@string/no_completed_tasks"
+                android:textAppearance="?attr/textAppearanceBody1"
+                android:textColor="@color/gray_dark"
+                android:visibility="gone" />
+        </FrameLayout>
     </ScrollView>
 
     <!-- Calendar -->

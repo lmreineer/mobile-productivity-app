@@ -20,6 +20,7 @@
     <string name="add_task">Add Task</string>
     <string name="add_new_task">Add New Task</string>
     <string name="no_tasks_for_today">No tasks for today!</string>
+    <string name="no_completed_tasks">No completed tasks for today.</string>
     <string name="enter_task_name">Enter task name</string>
     <string name="general">General</string>
     <string name="theme">Theme</string>

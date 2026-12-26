@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var addTaskFab: FloatingActionButton
     private lateinit var tasksContainer: LinearLayout
     private lateinit var noTasksMessage: TextView
+    private lateinit var noCompletedTasksMessage: TextView
     private lateinit var bottomNavigation: BottomNavigationView
     private lateinit var settingsPage: LinearLayout
     private lateinit var calendarPage: ScrollView
@@ -53,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         addTaskFab = findViewById(R.id.addTaskFab)
         tasksContainer = findViewById(R.id.tasksContainer)
         noTasksMessage = findViewById(R.id.noTasksMessage)
+        noCompletedTasksMessage = findViewById(R.id.noCompletedTasksMessage)
         bottomNavigation = findViewById(R.id.bottomNavigation)
         settingsPage = findViewById(R.id.settingsPage)
         calendarPage = findViewById(R.id.calendarPage)
@@ -197,13 +199,9 @@ class MainActivity : AppCompatActivity() {
         checkTasksVisibility()
     }
 
-    /** Checks if there are any tasks in the tasksContainer and shows a message if not */
     private fun checkTasksVisibility() {
-        if (tasksContainer.isEmpty()) {
-            noTasksMessage.visibility = View.VISIBLE
-        } else {
-            noTasksMessage.visibility = View.GONE
-        }
+        noTasksMessage.isVisible = tasksContainer.isEmpty()
+        noCompletedTasksMessage.isVisible = completedSection.isEmpty()
     }
 
     private fun bindCheckbox(card: View) {

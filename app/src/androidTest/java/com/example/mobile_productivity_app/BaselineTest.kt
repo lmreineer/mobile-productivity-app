@@ -5,6 +5,7 @@ import android.widget.LinearLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -38,6 +39,24 @@ class BaselineTest {
     }
 
     @Test
+    fun searchUsesBlackTextAndClosesOnEveryTab() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            for (tab in listOf(R.id.nav_tasks, R.id.nav_calendar, R.id.nav_settings)) {
+                onView(withId(tab)).perform(click())
+                onView(withId(R.id.action_search)).perform(click())
+                onView(withId(androidx.appcompat.R.id.search_src_text))
+                    .perform(replaceText("Study"), closeSoftKeyboard())
+                    .check(matches(withText("Study")))
+                    .check(matches(hasTextColor(R.color.black)))
+                onView(withContentDescription(androidx.appcompat.R.string.abc_toolbar_collapse_description))
+                    .perform(click())
+                onView(withId(tab)).check(matches(isSelected()))
+                onView(withId(R.id.action_search)).check(matches(isDisplayed()))
+            }
+        }
+    }
+
+    @Test
     fun navigationRestoresVisiblePageAndToolbar() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             onView(withId(R.id.nav_calendar)).perform(click())
@@ -49,7 +68,9 @@ class BaselineTest {
             onView(withId(R.id.settingsPage)).check(matches(isDisplayed()))
             onView(withId(R.id.nav_tasks)).perform(click())
             onView(withId(R.id.btnCompleted)).perform(click())
+            onView(withText(R.string.no_completed_tasks)).check(matches(isDisplayed()))
             scenario.recreate()
+            onView(withText(R.string.no_completed_tasks)).check(matches(isDisplayed()))
             onView(withId(R.id.completedPage)).check(matches(isDisplayed()))
             onView(withText(R.string.completed_tasks)).check(matches(isDisplayed()))
         }
@@ -82,6 +103,8 @@ class BaselineTest {
             }
             onView(withId(R.id.btnCompleted)).perform(click())
             awaitCompletedCount(scenario, 1)
+            onView(withId(R.id.noCompletedTasksMessage))
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
             onView(withId(R.id.groceriesCheckbox)).check(matches(isChecked()))
             onView(withId(R.id.groceriesTextView)).check(matches(isDisplayed()))
         }
