@@ -29,6 +29,14 @@
         android:layout_height="wrap_content"
         android:text="@string/select_date" />
 
+    <TextView
+        android:id="@+id/taskSaveError"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="?attr/colorError"
+        android:visibility="gone" />
+
 </LinearLayout>
 
 

@@ -1,6 +1,7 @@
 package com.example.mobile_productivity_app
 
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -13,15 +14,18 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class BaselineTest {
     @Test
     fun blankNameKeepsDialogOpenAndLengthLimitIsEnforced() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        withTaskDialog { scenario ->
             onView(withId(R.id.todayTasksTitle)).check(matches(withText(LocalDate.now().taskHeading())))
             onView(withId(R.id.addTaskFab)).perform(click())
             onView(withId(R.id.etTaskName)).perform(replaceText("   "))
@@ -32,6 +36,7 @@ class BaselineTest {
             onView(withId(R.id.etTaskName)).perform(replaceText(name + "1"))
             onView(withId(R.id.etTaskName)).check(matches(withText(name)))
             onView(withId(android.R.id.button1)).perform(click())
+            scenario.awaitSave()
             onView(withId(R.id.task_template_name)).check(matches(withText(name)))
             onView(withId(R.id.task_template_checkbox)).check(matches(withContentDescription(name)))
             onView(withId(R.id.task_template_date)).check(matches(withText(R.string.scheduled_today)))
@@ -78,11 +83,12 @@ class BaselineTest {
 
     @Test
     fun completedListScrollsToTheLastCard() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        withTaskDialog { scenario ->
             repeat(10) { index ->
                 onView(withId(R.id.addTaskFab)).perform(click())
                 onView(withId(R.id.etTaskName)).perform(replaceText("Task $index"))
                 onView(withId(android.R.id.button1)).perform(click())
+                scenario.awaitSave()
                 onView(withContentDescription("Task $index")).perform(click())
                 awaitCompletedCount(scenario, index + 1)
             }
@@ -110,16 +116,31 @@ class BaselineTest {
         }
     }
 
+    private fun withTaskDialog(block: (ActivityScenario<MainActivity>) -> Unit) {
+        TaskDialogDatabase().use { it.launch().use(block) }
+    }
+
     private fun awaitCompletedCount(scenario: ActivityScenario<MainActivity>, expected: Int) {
-        // Wait for the fade to finish without assuming a device animation speed.
-        val deadline = android.os.SystemClock.uptimeMillis() + 3000
-        var count = 0
-        while (count < expected && android.os.SystemClock.uptimeMillis() < deadline) {
-            android.os.SystemClock.sleep(50)
-            scenario.onActivity {
-                count = it.findViewById<LinearLayout>(R.id.completedSection).childCount
+        val moved = CountDownLatch(1)
+        scenario.onActivity { activity ->
+            val list = activity.findViewById<LinearLayout>(R.id.completedSection)
+            if (list.childCount >= expected) {
+                moved.countDown()
+            } else {
+                list.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                    override fun onChildViewAdded(parent: View, child: View) {
+                        if (list.childCount >= expected) moved.countDown()
+                    }
+
+                    override fun onChildViewRemoved(parent: View, child: View) = Unit
+                })
             }
         }
-        assertEquals(expected, count)
+        assertTrue("Checkbox animation did not finish", moved.await(10, TimeUnit.SECONDS))
+        scenario.onActivity {
+            val list = it.findViewById<LinearLayout>(R.id.completedSection)
+            list.setOnHierarchyChangeListener(null)
+            assertEquals(expected, list.childCount)
+        }
     }
 }
