@@ -1,7 +1,5 @@
 package com.example.mobile_productivity_app
 
-import android.app.DatePickerDialog
-import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
@@ -16,7 +14,6 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.time.LocalDate
 import java.time.ZoneId
@@ -64,7 +61,9 @@ class MainActivity : AppCompatActivity() {
 
         btnCompleted.setOnClickListener { showPage(R.id.nav_tasks, completed = true) }
         topAppBar.setNavigationOnClickListener { showPage(R.id.nav_tasks) }
-        addTaskFab.setOnClickListener { showAddTaskDialog() }
+        addTaskFab.setOnClickListener {
+            AddTaskDialog().showNow(supportFragmentManager, "addTask")
+        }
         tasksContainer.children.forEach { bindCheckbox(it) }
         checkTasksVisibility()
 
@@ -141,45 +140,7 @@ class MainActivity : AppCompatActivity() {
         settingsPage.isVisible = page == R.id.nav_settings
     }
 
-    private fun showAddTaskDialog() {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_add_task, null)
-        val taskNameInput = dialogView.findViewById<EditText>(R.id.etTaskName)
-        val selectDateButton = dialogView.findViewById<Button>(R.id.btnSelectDate)
-        var date = LocalDate.now()
-        selectDateButton.text = getRelativeDateString(date)
-        selectDateButton.setOnClickListener {
-            DatePickerDialog(
-                this,
-                { _, year, month, day ->
-                    date = LocalDate.of(year, month + 1, day)
-                    selectDateButton.text = getRelativeDateString(date)
-                },
-                date.year, date.monthValue - 1, date.dayOfMonth
-            ).show()
-        }
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.add_new_task)
-            .setView(dialogView)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.add, null)
-            .show()
-
-        // Override the default button behavior so invalid input keeps the dialog open.
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val name = taskNameInput.text.toString()
-            if (name.isBlank()) {
-                taskNameInput.error = getString(R.string.task_name_required)
-                taskNameInput.requestFocus()
-                return@setOnClickListener
-            }
-            addNewTask(name, date)
-            dialog.dismiss()
-        }
-    }
-
-    /** Creates and adds a new task card to the UI */
-    private fun addNewTask(name: String, date: LocalDate) {
+    internal fun showCreatedTask(id: Long, name: String, date: LocalDate) {
         val taskCard = layoutInflater.inflate(
             R.layout.task_card_template,
             tasksContainer,
@@ -193,6 +154,7 @@ class MainActivity : AppCompatActivity() {
         dateView.text = getRelativeDateString(date)
 
         taskCard.tag = date
+        taskCard.setTag(R.id.task_record_id, id)
         taskCard.findViewById<MaterialCheckBox>(R.id.task_template_checkbox).contentDescription = name
         bindCheckbox(taskCard)
         tasksContainer.addView(taskCard, 0)
@@ -227,7 +189,7 @@ class MainActivity : AppCompatActivity() {
         checkTasksVisibility()
     }
 
-    private fun getRelativeDateString(date: LocalDate): String {
+    internal fun getRelativeDateString(date: LocalDate): String {
         val days = date.daysFrom(LocalDate.now())
         return when (days) {
             0L -> getString(R.string.scheduled_today)

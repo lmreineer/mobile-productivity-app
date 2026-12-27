@@ -32,6 +32,9 @@
     <string name="about">About</string>
     <integer name="task_name_limit">20</integer>
     <string name="task_name_required">Enter a task name.</string>
+    <string name="task_save_failed">Could not save the task. Try again.</string>
+    <string name="task_name_invalid">Check the task name and try again.</string>
+    <string name="saving_task">Saving…</string>
     <string name="add">Add</string>
     <plurals name="scheduled_in_days">
         <item quantity="one">Scheduled in %1$d day</item>
