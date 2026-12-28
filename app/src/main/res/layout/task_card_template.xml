@@ -35,7 +35,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/new_task_name"
-                android:textColor="@color/black"
+                android:textColor="@color/task_text"
                 android:textSize="16sp" />
 
             <!-- Subtitle with Date and Icon -->
@@ -45,9 +45,10 @@
                 android:layout_height="wrap_content"
                 android:drawablePadding="8dp"
                 android:text="@string/some_date"
-                android:textColor="@color/gray_dark"
+                android:textColor="@color/task_secondary_text"
                 android:textSize="14sp"
-                app:drawableStartCompat="@drawable/ic_calendar" />
+                app:drawableStartCompat="@drawable/ic_calendar"
+                app:drawableTint="@color/task_text" />
 
         </LinearLayout>
     </LinearLayout>

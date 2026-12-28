@@ -4,7 +4,6 @@ import android.util.Log
 import android.view.View
 import android.widget.DatePicker
 import android.widget.LinearLayout
-import androidx.core.view.children
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.UiController
@@ -37,15 +36,17 @@ class TaskCreationTest {
                 enter(name)
                 chooseDate(date)
                 submit(scenario)
-                onView(withId(R.id.task_template_name))
+                cardId = store.rows().single().id
+                assertTrue(cardId > 0)
+                scenario.awaitLists(active = listOf(cardId))
+                onCard(cardId, R.id.task_template_name)
                     .check(matches(withText(name))).check(matches(isDisplayed()))
-                onView(withId(R.id.task_template_date)).check(matches(withText(R.string.scheduled_tomorrow)))
-                onView(withId(R.id.task_template_checkbox)).check(matches(withContentDescription(name)))
+                onCard(cardId, R.id.task_template_date).check(matches(withText(R.string.scheduled_tomorrow)))
+                onCard(cardId, R.id.task_template_checkbox).check(matches(withContentDescription(name)))
                 scenario.onActivity {
                     val card = it.findViewById<LinearLayout>(R.id.tasksContainer).getChildAt(0)
                     assertEquals(date, card.tag)
-                    cardId = card.getTag(R.id.task_record_id) as Long
-                    assertTrue(cardId > 0)
+                    assertEquals(cardId, card.getTag(R.id.task_record_id))
                 }
             }
             store.reopen()
@@ -58,7 +59,8 @@ class TaskCreationTest {
     @Test
     fun blankAndCancelledDraftsWriteNothing() {
         TaskDialogDatabase().use { store ->
-            store.launch().use {
+            store.launch().use { scenario ->
+                scenario.awaitLists()
                 enter("   ")
                 onView(withId(android.R.id.button1)).perform(click())
                 onView(withId(R.id.etTaskName)).check(matches(isDisplayed()))
@@ -85,10 +87,10 @@ class TaskCreationTest {
                 assertEquals(2, rows.size)
                 assertTrue(rows.all { it.id > 0 && it.name == "Read" && it.scheduledDate == today })
                 assertNotEquals(rows.first().id, rows.last().id)
-                scenario.onActivity { activity ->
-                    val cards = activity.findViewById<LinearLayout>(R.id.tasksContainer)
-                    assertEquals(rows.map { it.id }.reversed(),
-                        cards.children.mapNotNull { it.getTag(R.id.task_record_id) as? Long }.toList())
+                scenario.awaitLists(active = rows.map { it.id }.reversed())
+                for (row in rows) {
+                    onCard(row.id, R.id.task_template_name).check(matches(withText(row.name)))
+                    onCard(row.id, R.id.task_template_date).check(matches(withText(R.string.scheduled_today)))
                 }
             }
         }
@@ -128,9 +130,40 @@ class TaskCreationTest {
                 }
                 gate.complete(Unit)
                 scenario.awaitSave()
-                onView(withId(R.id.task_template_name)).check(matches(withText("Pending")))
-                assertEquals("Pending", store.rows().single().name)
+                val row = store.rows().single()
+                scenario.awaitLists(active = listOf(row.id))
+                onCard(row.id, R.id.task_template_name).check(matches(withText("Pending")))
+                assertEquals("Pending", row.name)
                 assertEquals(1, delayed.calls)
+            }
+        }
+    }
+
+    @Test
+    fun saveFinishingAfterDialogDismissalStillRendersOnce() {
+        TaskDialogDatabase().use { store ->
+            val gate = CompletableDeferred<Unit>()
+            val real = store.database.taskDao()
+            val delayed = object : TaskDao by real {
+                override suspend fun insert(task: TaskEntity): Long {
+                    gate.await()
+                    return real.insert(task)
+                }
+            }
+            store.launch(delayed).use { scenario ->
+                enter("Background save")
+                onView(withId(android.R.id.button1)).perform(click())
+                scenario.onActivity {
+                    (it.supportFragmentManager.findFragmentByTag("addTask") as AddTaskDialog).dismissNow()
+                }
+                gate.complete(Unit)
+                scenario.awaitSave()
+                val id = store.rows().single().id
+                scenario.awaitLists(active = listOf(id))
+                onCard(id, R.id.task_template_name).check(matches(withText("Background save")))
+                onView(withId(R.id.addTaskFab)).perform(click())
+                onView(withId(R.id.etTaskName)).check(matches(withText("")))
+                onView(withId(android.R.id.button2)).perform(click())
             }
         }
     }
@@ -156,8 +189,9 @@ class TaskCreationTest {
 
                 db.execSQL("DROP TRIGGER reject_insert")
                 submit(scenario)
-                onView(withId(R.id.task_template_name)).check(matches(withText("Retry")))
                 val row = store.rows().single()
+                scenario.awaitLists(active = listOf(row.id))
+                onCard(row.id, R.id.task_template_name).check(matches(withText("Retry")))
                 assertEquals("Retry", row.name)
                 assertEquals(date, row.scheduledDate)
             }
@@ -184,18 +218,5 @@ class TaskCreationTest {
     private fun submit(scenario: ActivityScenario<MainActivity>) {
         onView(withId(android.R.id.button1)).perform(click())
         scenario.awaitSave()
-    }
-
-    // Inspect all rows directly, independently of the card and repository filters.
-    private fun TaskDialogDatabase.rows(): List<TaskEntity> {
-        val sql = "SELECT id, name, scheduled_epoch_day, isCompleted FROM tasks ORDER BY id"
-        return database.openHelper.readableDatabase.query(sql).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    add(TaskEntity(cursor.getLong(0), cursor.getString(1),
-                        LocalDate.ofEpochDay(cursor.getLong(2)), cursor.getInt(3) != 0))
-                }
-            }
-        }
     }
 }

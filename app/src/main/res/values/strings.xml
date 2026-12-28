@@ -19,8 +19,11 @@
     <string name="read_ux_article">Read UX Article</string>
     <string name="add_task">Add Task</string>
     <string name="add_new_task">Add New Task</string>
-    <string name="no_tasks_for_today">No tasks for today!</string>
-    <string name="no_completed_tasks">No completed tasks for today.</string>
+    <string name="no_active_tasks">No active tasks.</string>
+    <string name="no_completed_tasks">No completed tasks yet.</string>
+    <string name="loading_tasks">Loading tasks…</string>
+    <string name="retry_active_tasks">Could not load active tasks. Retry</string>
+    <string name="retry_completed_tasks">Could not load completed tasks. Retry</string>
     <string name="enter_task_name">Enter task name</string>
     <string name="general">General</string>
     <string name="theme">Theme</string>
