@@ -8,6 +8,8 @@
     <color name="dark_background">#121212</color>
     <color name="gray_light">#E0E0E0</color>
     <color name="gray_dark">#616161</color>
+    <color name="task_text">@color/black</color>
+    <color name="task_secondary_text">@color/gray_dark</color>
     <color name="ripple_material_light">#40000000</color>
     <color name="black_background">#121212</color>
     <color name="dark_surface">#1E1E1E</color>

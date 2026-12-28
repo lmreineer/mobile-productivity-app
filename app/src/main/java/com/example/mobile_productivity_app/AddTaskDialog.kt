@@ -13,7 +13,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.mobile_productivity_app.TaskCreationViewModel.State
-import com.example.mobile_productivity_app.data.TaskRepository
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.time.LocalDate
 
@@ -24,10 +23,11 @@ class AddTaskDialog : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val host = requireActivity() as MainActivity
         val factory = viewModelFactory {
-            initializer { TaskCreationViewModel(TaskRepository.from(host.applicationContext)) }
+            initializer { TaskCreationViewModel(host.taskRepository) }
         }
         val model = ViewModelProvider(host, factory)[TaskCreationViewModel::class.java]
-        if (savedInstanceState == null && model.state.value is State.Failed) model.reset()
+        // A save can finish after its dialog was dismissed. A new draft starts clean.
+        if (savedInstanceState == null) model.reset()
         val content = host.layoutInflater.inflate(R.layout.dialog_add_task, null)
         val input = content.findViewById<EditText>(R.id.etTaskName)
         val selectDate = content.findViewById<Button>(R.id.btnSelectDate)
@@ -68,8 +68,7 @@ class AddTaskDialog : DialogFragment() {
         // An activity-scoped save survives rotation. Only the current dialog consumes it.
         model.state.observe(this) { state ->
             if (!alert.isShowing) return@observe
-            if (state is State.Saved) {
-                host.showCreatedTask(state.id, state.name, state.date)
+            if (state == State.Saved) {
                 dismiss()
                 model.reset()
                 return@observe

@@ -14,19 +14,18 @@ internal class TaskCreationViewModel(private val repository: TaskRepository) : V
         data object Editing : State
         data object Saving : State
         data class Failed(val message: Int) : State
-        data class Saved(val id: Long, val name: String, val date: LocalDate) : State
+        data object Saved : State
     }
 
     private val current = MutableLiveData<State>(State.Editing)
     val state: LiveData<State> = current
 
     fun save(name: String, date: LocalDate) {
-        if (current.value == State.Saving || current.value is State.Saved) return
+        if (current.value == State.Saving || current.value == State.Saved) return
         current.value = State.Saving
         viewModelScope.launch {
             current.value = try {
-                val id = repository.create(name, date)
-                if (id > 0) State.Saved(id, name, date)
+                if (repository.create(name, date) > 0) State.Saved
                 else State.Failed(R.string.task_save_failed)
             } catch (_: IllegalArgumentException) {
                 State.Failed(R.string.task_name_invalid)

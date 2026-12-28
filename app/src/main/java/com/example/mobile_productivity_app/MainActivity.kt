@@ -4,17 +4,23 @@ import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.children
-import androidx.core.view.descendants
-import androidx.core.view.isEmpty
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.mobile_productivity_app.TaskList.Status
+import com.example.mobile_productivity_app.data.local.TaskEntity
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -36,6 +42,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var completedPage: ScrollView
     private lateinit var calendarDateTitle: TextView
     private lateinit var monthCalendarView: CalendarView
+
+    internal val taskRepository get() = (application as ProductivityApplication).taskRepository
+    private val taskLists by viewModels<TaskListsViewModel> {
+        viewModelFactory { initializer { TaskListsViewModel(taskRepository) } }
+    }
 
     private var selectedDate: LocalDate? = null
 
@@ -64,8 +75,15 @@ class MainActivity : AppCompatActivity() {
         addTaskFab.setOnClickListener {
             AddTaskDialog().showNow(supportFragmentManager, "addTask")
         }
-        tasksContainer.children.forEach { bindCheckbox(it) }
-        checkTasksVisibility()
+        findViewById<View>(R.id.retryTasks).setOnClickListener { taskLists.active.retry() }
+        findViewById<View>(R.id.retryCompletedTasks).setOnClickListener { taskLists.completed.retry() }
+        renderTaskLists()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { taskLists.active.collect(::renderTaskLists) }
+                launch { taskLists.completed.collect(::renderTaskLists) }
+            }
+        }
 
         selectedDate = savedInstanceState?.getString("selectedDate")?.let { LocalDate.parse(it) }
         val date = selectedDate ?: LocalDate.now()
@@ -140,53 +158,69 @@ class MainActivity : AppCompatActivity() {
         settingsPage.isVisible = page == R.id.nav_settings
     }
 
-    internal fun showCreatedTask(id: Long, name: String, date: LocalDate) {
-        val taskCard = layoutInflater.inflate(
-            R.layout.task_card_template,
-            tasksContainer,
-            false
-        ) as MaterialCardView
+    private fun renderTaskLists() {
+        val (active, completed) = taskLists.visibleLists()
+        renderCards(tasksContainer, active, completed = false)
+        renderCards(completedSection, completed, completed = true)
 
-        val taskNameView = taskCard.findViewById<TextView>(R.id.task_template_name)
-        val dateView = taskCard.findViewById<TextView>(R.id.task_template_date)
+        val activeStatus = taskLists.active.status
+        noTasksMessage.isVisible = activeStatus == Status.READY && active.isEmpty()
+        findViewById<View>(R.id.loadingTasks).isVisible = activeStatus == Status.LOADING
+        findViewById<View>(R.id.retryTasks).isVisible = activeStatus == Status.FAILED
 
-        taskNameView.text = name
-        dateView.text = getRelativeDateString(date)
-
-        taskCard.tag = date
-        taskCard.setTag(R.id.task_record_id, id)
-        taskCard.findViewById<MaterialCheckBox>(R.id.task_template_checkbox).contentDescription = name
-        bindCheckbox(taskCard)
-        tasksContainer.addView(taskCard, 0)
-        checkTasksVisibility()
+        val completedStatus = taskLists.completed.status
+        noCompletedTasksMessage.isVisible = completedStatus == Status.READY && completed.isEmpty()
+        findViewById<View>(R.id.loadingCompletedTasks).isVisible = completedStatus == Status.LOADING
+        findViewById<View>(R.id.retryCompletedTasks).isVisible = completedStatus == Status.FAILED
     }
 
-    private fun checkTasksVisibility() {
-        noTasksMessage.isVisible = tasksContainer.isEmpty()
-        noCompletedTasksMessage.isVisible = completedSection.isEmpty()
-    }
-
-    private fun bindCheckbox(card: View) {
-        if (card !is MaterialCardView) return
-        val checkbox = card.descendants.filterIsInstance<MaterialCheckBox>().firstOrNull() ?: return
-        checkbox.setOnCheckedChangeListener { _, checked ->
-            if (checked) {
-                checkbox.isEnabled = false
-                card.animate().alpha(0f).setDuration(300).withEndAction {
-                    moveTaskToCompleted(card, checkbox)
-                }.start()
+    private fun renderCards(container: LinearLayout, rows: List<TaskEntity>, completed: Boolean) {
+        val cards = container.children.associateBy { it.getTag(R.id.task_record_id) as Long }
+        val ids = rows.mapTo(mutableSetOf()) { it.id }
+        for ((id, card) in cards) {
+            if (id !in ids) {
+                card.animate().cancel()
+                container.removeView(card)
             }
+        }
+
+        // Retained rows already have the DAO's descending ID order.
+        rows.forEachIndexed { index, task ->
+            val card = cards[task.id] ?: createCard(container, task.id, completed).also {
+                container.addView(it, index)
+            }
+            card.tag = task.scheduledDate
+            card.findViewById<TextView>(R.id.task_template_name).text = task.name
+            card.findViewById<TextView>(R.id.task_template_date).text =
+                getRelativeDateString(task.scheduledDate)
+            card.findViewById<MaterialCheckBox>(R.id.task_template_checkbox).contentDescription = task.name
         }
     }
 
-    private fun moveTaskToCompleted(card: MaterialCardView, checkbox: MaterialCheckBox) {
-        tasksContainer.removeView(card)
-        card.alpha = 1f
-        val gray = getColor(R.color.gray_dark)
-        checkbox.buttonTintList = ColorStateList.valueOf(gray)
-        card.descendants.filterIsInstance<TextView>().forEach { it.setTextColor(gray) }
-        completedSection.addView(card)
-        checkTasksVisibility()
+    private fun createCard(parent: LinearLayout, id: Long, completed: Boolean): View {
+        val card = layoutInflater.inflate(R.layout.task_card_template, parent, false)
+        card.setTag(R.id.task_record_id, id)
+        // Template IDs repeat. Restore each checkbox from its record, never another row's view state.
+        card.isSaveFromParentEnabled = false
+        val checkbox = card.findViewById<MaterialCheckBox>(R.id.task_template_checkbox)
+        checkbox.isChecked = completed
+        checkbox.isEnabled = !completed
+        if (completed) {
+            val gray = getColor(R.color.task_secondary_text)
+            checkbox.buttonTintList = ColorStateList.valueOf(gray)
+            card.findViewById<TextView>(R.id.task_template_name).setTextColor(gray)
+            card.findViewById<TextView>(R.id.task_template_date).setTextColor(gray)
+        } else {
+            checkbox.setOnCheckedChangeListener { _, checked ->
+                if (checked) {
+                    checkbox.isEnabled = false
+                    // Record the check before the fade so an intervening refresh cannot undo it.
+                    taskLists.temporarilyComplete(id)
+                    card.animate().alpha(0f).setDuration(300).withEndAction(::renderTaskLists).start()
+                }
+            }
+        }
+        return card
     }
 
     internal fun getRelativeDateString(date: LocalDate): String {
