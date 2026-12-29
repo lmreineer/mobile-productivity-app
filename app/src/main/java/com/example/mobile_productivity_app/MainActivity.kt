@@ -14,6 +14,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.mobile_productivity_app.TaskList.Status
+import com.example.mobile_productivity_app.TaskListsViewModel.Completion
 import com.example.mobile_productivity_app.data.local.TaskEntity
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -82,6 +83,7 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { taskLists.active.collect(::renderTaskLists) }
                 launch { taskLists.completed.collect(::renderTaskLists) }
+                launch { taskLists.completions.collect { renderTaskLists() } }
             }
         }
 
@@ -159,7 +161,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderTaskLists() {
-        val (active, completed) = taskLists.visibleLists()
+        val (active, completed) = taskLists.reconcileLists()
         renderCards(tasksContainer, active, completed = false)
         renderCards(completedSection, completed, completed = true)
 
@@ -193,7 +195,21 @@ class MainActivity : AppCompatActivity() {
             card.findViewById<TextView>(R.id.task_template_name).text = task.name
             card.findViewById<TextView>(R.id.task_template_date).text =
                 getRelativeDateString(task.scheduledDate)
-            card.findViewById<MaterialCheckBox>(R.id.task_template_checkbox).contentDescription = task.name
+            val state = taskLists.completions.value[task.id]
+            val pending = state == Completion.PENDING
+            card.findViewById<MaterialCheckBox>(R.id.task_template_checkbox).apply {
+                contentDescription = task.name
+                isChecked = completed || pending
+                isEnabled = !completed && !pending
+            }
+            val error = card.findViewById<TextView>(R.id.task_completion_error)
+            val message = state?.message
+            error.isVisible = message != null
+            if (message != null) {
+                card.animate().cancel()
+                card.alpha = 1f
+                error.setText(message)
+            }
         }
     }
 
@@ -203,21 +219,18 @@ class MainActivity : AppCompatActivity() {
         // Template IDs repeat. Restore each checkbox from its record, never another row's view state.
         card.isSaveFromParentEnabled = false
         val checkbox = card.findViewById<MaterialCheckBox>(R.id.task_template_checkbox)
-        checkbox.isChecked = completed
-        checkbox.isEnabled = !completed
         if (completed) {
             val gray = getColor(R.color.task_secondary_text)
             checkbox.buttonTintList = ColorStateList.valueOf(gray)
             card.findViewById<TextView>(R.id.task_template_name).setTextColor(gray)
             card.findViewById<TextView>(R.id.task_template_date).setTextColor(gray)
         } else {
-            checkbox.setOnCheckedChangeListener { _, checked ->
-                if (checked) {
-                    checkbox.isEnabled = false
-                    // Record the check before the fade so an intervening refresh cannot undo it.
-                    taskLists.temporarilyComplete(id)
-                    card.animate().alpha(0f).setDuration(300).withEndAction(::renderTaskLists).start()
-                }
+            // A click listener ignores programmatic changes when rebinding reused cards.
+            checkbox.setOnClickListener {
+                checkbox.isChecked = true
+                checkbox.isEnabled = false
+                card.animate().alpha(0.5f).setDuration(300).start()
+                taskLists.complete(id)
             }
         }
         return card

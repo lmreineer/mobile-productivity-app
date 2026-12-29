@@ -129,7 +129,7 @@ class BaselineTest {
                     .check(matches(withEffectiveVisibility(Visibility.GONE)))
                 onCard(groceries.id, R.id.task_template_checkbox).check(matches(isChecked()))
                 onCard(groceries.id, R.id.task_template_name).check(matches(isDisplayed()))
-                assertEquals(listOf(groceries, exam), store.rows())
+                assertEquals(listOf(groceries.copy(isCompleted = true), exam), store.rows())
             }
         }
     }
