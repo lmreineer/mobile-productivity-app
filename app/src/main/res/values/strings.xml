@@ -35,6 +35,8 @@
     <string name="about">About</string>
     <integer name="task_name_limit">20</integer>
     <string name="task_name_required">Enter a task name.</string>
+    <string name="task_completion_failed">Could not complete task. Tap the checkbox to retry.</string>
+    <string name="task_status_failed">Could not verify task status. Try again.</string>
     <string name="task_save_failed">Could not save the task. Try again.</string>
     <string name="task_name_invalid">Check the task name and try again.</string>
     <string name="saving_task">Saving…</string>

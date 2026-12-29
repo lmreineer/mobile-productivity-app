@@ -2,7 +2,6 @@ package com.example.mobile_productivity_app
 
 import android.util.Log
 import android.view.View
-import android.widget.DatePicker
 import android.widget.LinearLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
@@ -196,27 +195,5 @@ class TaskCreationTest {
                 assertEquals(date, row.scheduledDate)
             }
         }
-    }
-
-    private fun enter(name: String) {
-        onView(withId(R.id.addTaskFab)).perform(click())
-        onView(withId(R.id.etTaskName)).perform(replaceText(name), closeSoftKeyboard())
-    }
-
-    private fun chooseDate(date: LocalDate) {
-        onView(withId(R.id.btnSelectDate)).perform(click())
-        onView(isAssignableFrom(DatePicker::class.java)).perform(object : ViewAction {
-            override fun getConstraints() = isAssignableFrom(DatePicker::class.java)
-            override fun getDescription() = "Select $date in the platform date picker"
-            override fun perform(uiController: UiController, view: View) {
-                (view as DatePicker).updateDate(date.year, date.monthValue - 1, date.dayOfMonth)
-            }
-        })
-        onView(withId(android.R.id.button1)).perform(click())
-    }
-
-    private fun submit(scenario: ActivityScenario<MainActivity>) {
-        onView(withId(android.R.id.button1)).perform(click())
-        scenario.awaitSave()
     }
 }

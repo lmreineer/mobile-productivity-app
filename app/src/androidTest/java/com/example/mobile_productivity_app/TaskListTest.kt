@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -254,31 +256,229 @@ class TaskListTest {
     }
 
     @Test
-    fun temporaryCheckSurvivesInsertsAndRecreationWithoutWritingCompletion() {
+    fun duplicateReviewsKeepTheirDatesAndCompletionAcrossFileReopen() {
         TaskDialogDatabase().use { store ->
-            val done = store.insert("Review", today, completed = true)
-            val checked = store.insert("Review", today)
-            store.launch().use { scenario ->
-                scenario.awaitLists(listOf(checked.id), listOf(done.id))
-                onCard(checked.id, R.id.task_template_checkbox).perform(click())
-                val added = store.insert("Review", today.plusDays(1))
-                val visibleDone = listOf(checked.id, done.id)
-                scenario.awaitLists(listOf(added.id), visibleDone)
-                scenario.recreate()
-                scenario.awaitLists(listOf(added.id), visibleDone)
-                onView(withId(R.id.btnCompleted)).perform(click())
-                onCard(checked.id, R.id.task_template_checkbox).check(matches(isChecked()))
+            val after = store.launch().use { scenario ->
+                scenario.awaitLists()
+                enter("Review")
+                submit(scenario)
+                val first = store.rows().single()
+                assertEquals(TaskEntity(first.id, "Review", today), first)
+                enter("Review")
+                chooseDate(today.plusDays(1))
+                submit(scenario)
+                val before = store.rows()
+                val second = before.last()
+                assertTrue(second.id > first.id)
+                assertEquals(listOf(first, TaskEntity(second.id, "Review", today.plusDays(1))), before)
+                assertCards(scenario, before)
 
+                onCard(second.id, R.id.task_template_checkbox).perform(click())
+                val expected = listOf(first, second.copy(isCompleted = true))
+                assertCards(scenario, expected)
+                assertEquals(expected, store.rows())
+                onView(withId(R.id.btnCompleted)).perform(click())
+                onCard(second.id, R.id.task_template_date).check(matches(isDisplayed()))
+                scenario.recreate()
+                onView(withId(R.id.completedPage)).check(matches(isDisplayed()))
+                assertCards(scenario, expected)
+                scenario.moveToState(Lifecycle.State.CREATED)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                onView(withId(R.id.nav_tasks)).perform(click())
+                assertCards(scenario, expected)
+                expected
+            }
+
+            store.reopen()
+            assertEquals(after, store.rows())
+            store.launch().use { scenario ->
+                assertCards(scenario, after)
+                onCard(after.first().id, R.id.task_template_checkbox).perform(click())
+                val done = after.map { it.copy(isCompleted = true) }
+                assertCards(scenario, done)
+                onView(withText(R.string.no_active_tasks)).check(matches(isDisplayed()))
+                onView(withId(R.id.btnCompleted)).perform(click())
+                done.forEach { onCard(it.id, R.id.task_template_name).check(matches(isDisplayed())) }
+                assertEquals(done, store.rows())
+            }
+        }
+    }
+
+    @Test
+    fun pendingCompletionSurvivesInsertsRepeatedClicksAndRecreation() {
+        TaskDialogDatabase().use { store ->
+            val task = store.insert("Review", today)
+            val gate = CompletableDeferred<Unit>()
+            val calls = AtomicInteger()
+            val real = store.database.taskDao()
+            val delayed = object : TaskDao by real {
+                override suspend fun markCompleted(id: Long): Int {
+                    if (id == task.id) {
+                        calls.incrementAndGet()
+                        gate.await()
+                    }
+                    return real.markCompleted(id)
+                }
+            }
+            store.launch(delayed).use { scenario ->
+                scenario.awaitLists(active = listOf(task.id))
+                onCard(task.id, R.id.task_template_checkbox).perform(click())
+                scenario.awaitUi("first completion started") { calls.get() == 1 }
+                val other = store.insert("Review", today.plusDays(1))
+                fun repeatClicks() {
+                    scenario.awaitLists(active = listOf(other.id, task.id))
+                    scenario.onActivity { activity ->
+                        val card = activity.findViewById<LinearLayout>(R.id.tasksContainer).children
+                            .single { it.getTag(R.id.task_record_id) == task.id }
+                        val checkbox = card.findViewById<MaterialCheckBox>(R.id.task_template_checkbox)
+                        assertTrue(checkbox.isChecked && !checkbox.isEnabled)
+                        // Force dispatch even though ordinary touch events are disabled.
+                        repeat(3) { checkbox.performClick() }
+                        assertTrue(checkbox.isChecked && !checkbox.isEnabled)
+                    }
+                    assertEquals(1, calls.get())
+                    assertEquals(listOf(task, other), store.rows())
+                }
+                repeatClicks()
+                scenario.recreate()
+                repeatClicks()
+                onCard(other.id, R.id.task_template_checkbox).check(matches(isEnabled())).perform(click())
+                scenario.awaitLists(listOf(task.id), listOf(other.id))
+                gate.complete(Unit)
+                val done = listOf(task, other).map { it.copy(isCompleted = true) }
+                assertCards(scenario, done)
                 scenario.moveToState(Lifecycle.State.CREATED)
                 val later = store.insert("While stopped", today)
                 scenario.moveToState(Lifecycle.State.RESUMED)
-                scenario.awaitLists(listOf(later.id, added.id), visibleDone)
-                assertEquals(listOf(done, checked, added, later), store.rows())
+                assertCards(scenario, done + later)
+                assertEquals(done + later, store.rows())
+                assertEquals(1, calls.get())
             }
+        }
+    }
 
-            // A new activity session should reflect only the persisted completion.
-            val rows = store.rows()
-            store.launch().use { scenario -> assertCards(scenario, rows) }
+    @Test
+    fun completionHandlesEitherRoomQueryArrivingFirst() {
+        for (delayCompleted in listOf(false, true)) {
+            TaskDialogDatabase().use { store ->
+                val task = store.insert("Review", today)
+                val real = store.database.taskDao()
+                val gate = CompletableDeferred<Unit>()
+                val delayed = object : TaskDao by real {
+                    override fun observeTasks(completed: Boolean) =
+                        real.observeTasks(completed).onEach { rows ->
+                            val changed = if (completed) rows.isNotEmpty() else rows.isEmpty()
+                            if (changed && completed == delayCompleted) gate.await()
+                        }
+                }
+                store.launch(delayed).use { scenario ->
+                    scenario.awaitLists(active = listOf(task.id))
+                    onCard(task.id, R.id.task_template_checkbox).perform(click())
+                    // With the old active snapshot still present, the completed row must win.
+                    val visible = if (delayCompleted) emptyList() else listOf(task.id)
+                    scenario.awaitLists(completed = visible)
+                    assertEquals(listOf(task.copy(isCompleted = true)), store.rows())
+                    gate.complete(Unit)
+                    assertCards(scenario, listOf(task.copy(isCompleted = true)))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun failedUpdateRestoresActiveCardAndAllowsRetry() {
+        TaskDialogDatabase().use { store ->
+            val other = store.insert("Review", today)
+            val task = store.insert("Review", today.plusDays(1))
+            val db = store.database.openHelper.writableDatabase
+            db.execSQL(
+                "CREATE TRIGGER reject_completion BEFORE UPDATE OF isCompleted ON tasks " +
+                    "BEGIN SELECT RAISE(ABORT, 'Forced completion failure'); END"
+            )
+            store.launch().use { scenario ->
+                val before = listOf(other, task)
+                assertCards(scenario, before)
+                onCard(task.id, R.id.task_template_checkbox).perform(click())
+                scenario.awaitError(task.id, R.string.task_completion_failed)
+                assertCards(scenario, before)
+                assertEquals(before, store.rows())
+                db.execSQL("DROP TRIGGER reject_completion")
+                onCard(task.id, R.id.task_template_checkbox).perform(click())
+                val after = listOf(other, task.copy(isCompleted = true))
+                assertCards(scenario, after)
+                assertEquals(after, store.rows())
+            }
+        }
+    }
+
+    private fun ActivityScenario<MainActivity>.awaitError(id: Long, message: Int) {
+        awaitUi("completion feedback on task $id") { activity ->
+            activity.findViewById<LinearLayout>(R.id.tasksContainer).children.any { card ->
+                val error = card.findViewById<TextView>(R.id.task_completion_error)
+                card.getTag(R.id.task_record_id) == id && card.alpha == 1f &&
+                    error.isVisible && error.text == activity.getString(message)
+            }
+        }
+        onCard(id, R.id.task_completion_error).check(matches(withText(message))).check(matches(isDisplayed()))
+    }
+
+    @Test
+    fun zeroRowsReconcilesAlreadyCompletedAndMissingTasksFromStaleLists() {
+        TaskDialogDatabase().use { store ->
+            val done = store.insert("Review", today)
+            val missing = store.insert("Review", today.plusDays(1))
+            val real = store.database.taskDao()
+            val stale = object : TaskDao by real {
+                // Only a new collection can see the change by the competing writer.
+                override fun observeTasks(completed: Boolean) = flow {
+                    emit(real.observeTasks(completed).first())
+                }
+
+                override suspend fun markCompleted(id: Long): Int {
+                    if (id == done.id) real.markCompleted(id) else real.delete(id)
+                    return real.markCompleted(id)
+                }
+            }
+            store.launch(stale).use { scenario ->
+                assertCards(scenario, listOf(done, missing))
+                onCard(done.id, R.id.task_template_checkbox).perform(click())
+                val completed = done.copy(isCompleted = true)
+                assertCards(scenario, listOf(completed, missing))
+                onCard(missing.id, R.id.task_template_checkbox).perform(click())
+                assertCards(scenario, listOf(completed))
+                assertEquals(listOf(completed), store.rows())
+            }
+        }
+    }
+
+    @Test
+    fun zeroRowsWithFailedLookupThenActiveRowAllowsRetry() {
+        TaskDialogDatabase().use { store ->
+            val task = store.insert("Review", today)
+            val real = store.database.taskDao()
+            val noChange = object : TaskDao by real {
+                var attempts = 0
+                override suspend fun markCompleted(id: Long) =
+                    if (++attempts <= 2) 0 else real.markCompleted(id)
+
+                override suspend fun findById(id: Long): TaskEntity? {
+                    if (attempts == 1) throw SQLiteException("Forced status lookup failure")
+                    return real.findById(id)
+                }
+            }
+            store.launch(noChange).use { scenario ->
+                assertCards(scenario, listOf(task))
+                for (message in listOf(R.string.task_status_failed, R.string.task_completion_failed)) {
+                    onCard(task.id, R.id.task_template_checkbox).perform(click())
+                    scenario.awaitError(task.id, message)
+                    assertCards(scenario, listOf(task))
+                    assertEquals(listOf(task), store.rows())
+                }
+                onCard(task.id, R.id.task_template_checkbox).perform(click())
+                val done = listOf(task.copy(isCompleted = true))
+                assertCards(scenario, done)
+                assertEquals(done, store.rows())
+            }
         }
     }
 }

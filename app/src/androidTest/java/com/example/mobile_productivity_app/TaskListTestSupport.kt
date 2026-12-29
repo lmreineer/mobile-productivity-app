@@ -1,19 +1,49 @@
 package com.example.mobile_productivity_app
 
 import android.view.View
+import android.widget.DatePicker
 import android.widget.LinearLayout
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withTagKey
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.equalTo
 import org.junit.Assert.assertTrue
+import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+
+internal fun enter(name: String) {
+    onView(withId(R.id.addTaskFab)).perform(click())
+    onView(withId(R.id.etTaskName)).perform(replaceText(name), closeSoftKeyboard())
+}
+
+internal fun chooseDate(date: LocalDate) {
+    onView(withId(R.id.btnSelectDate)).perform(click())
+    onView(isAssignableFrom(DatePicker::class.java)).perform(object : ViewAction {
+        override fun getConstraints() = isAssignableFrom(DatePicker::class.java)
+        override fun getDescription() = "Select $date in the platform date picker"
+        override fun perform(uiController: UiController, view: View) {
+            (view as DatePicker).updateDate(date.year, date.monthValue - 1, date.dayOfMonth)
+        }
+    })
+    onView(withId(android.R.id.button1)).perform(click())
+}
+
+internal fun submit(scenario: ActivityScenario<MainActivity>) {
+    onView(withId(android.R.id.button1)).perform(click())
+    scenario.awaitSave()
+}
 
 internal fun onCard(id: Long, viewId: Int) = onView(
     allOf(withId(viewId), isDescendantOfA(withTagKey(R.id.task_record_id, equalTo<Any>(id))))

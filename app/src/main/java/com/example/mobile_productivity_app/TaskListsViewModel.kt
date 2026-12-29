@@ -1,40 +1,80 @@
 package com.example.mobile_productivity_app
 
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.mobile_productivity_app.data.TaskRepository
 import com.example.mobile_productivity_app.data.local.TaskEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 
-internal class TaskListsViewModel(repository: TaskRepository) : ViewModel() {
+internal class TaskListsViewModel(private val repository: TaskRepository) : ViewModel() {
+    enum class Completion(@get:StringRes val message: Int? = null) {
+        PENDING,
+        WRITE_FAILED(R.string.task_completion_failed),
+        READ_FAILED(R.string.task_status_failed)
+    }
+
+    private val states = MutableStateFlow<Map<Long, Completion>>(emptyMap())
+    val completions = states.asStateFlow()
+
     val active = TaskList { repository.observeTasks(false) }
     val completed = TaskList { repository.observeTasks(true) }
 
-    // Issue #4 will replace these session-only checks with a Room update.
-    private val temporarilyCompleted = mutableSetOf<Long>()
+    fun complete(id: Long) {
+        if (states.value[id] == Completion.PENDING) return
+        // Ignore any queued click from a card that has already left Tasks.
+        if (active.rows.none { it.id == id } || completed.rows.any { it.id == id }) return
+        states.value += id to Completion.PENDING
+        viewModelScope.launch {
+            val updated = try {
+                repository.markCompleted(id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("TaskLists", "Could not complete task", error)
+                states.value += id to Completion.WRITE_FAILED
+                return@launch
+            }
+            // Keep the checkbox locked until a Room result removes the active card.
+            if (updated == 1) return@launch
 
-    fun temporarilyComplete(id: Long) {
-        temporarilyCompleted.add(id)
+            val stored = try {
+                repository.findById(id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("TaskLists", "Could not check task status", error)
+                states.value += id to Completion.READ_FAILED
+                return@launch
+            }
+            if (stored != null && !stored.isCompleted) {
+                states.value += id to Completion.WRITE_FAILED
+            } else {
+                // A no-op update need not invalidate either query. Refresh stale snapshots.
+                active.retry()
+                if (stored != null) completed.retry()
+            }
+        }
     }
 
-    fun visibleLists(): Pair<List<TaskEntity>, List<TaskEntity>> {
+    fun reconcileLists(): Pair<List<TaskEntity>, List<TaskEntity>> {
         // The two queries can deliver a change at different times. A stored completion wins.
         val storedIds = completed.rows.mapTo(mutableSetOf()) { it.id }
-        val (checked, remaining) = active.rows
-            .filterNot { it.id in storedIds }
-            .partition { it.id in temporarilyCompleted }
-        val done = if (checked.isEmpty()) {
-            completed.rows
-        } else {
-            (completed.rows + checked).sortedByDescending { it.id }
+        val remaining = active.rows.filterNot { it.id in storedIds }
+        if (states.value.isNotEmpty()) {
+            val activeIds = remaining.mapTo(mutableSetOf()) { it.id }
+            states.value = states.value.filterKeys { it in activeIds }
         }
-        return remaining to done
+        return remaining to completed.rows
     }
 }
 

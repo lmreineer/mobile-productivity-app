@@ -50,6 +50,14 @@
                 app:drawableStartCompat="@drawable/ic_calendar"
                 app:drawableTint="@color/task_text" />
 
+            <TextView
+                android:id="@+id/task_completion_error"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="?attr/colorError"
+                android:textSize="14sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
